@@ -4,6 +4,13 @@
 
 ![成片精彩片段：俯冲入城、帝国大厦、大道穿行、时代广场、灯光秀](docs/film-preview.gif)
 
+## 在线体验
+
+- **MiniMax Code 线上站**：<https://pjgepgx10clb7.space.mcode.cn>
+- **GitHub Pages**：<https://where20.github.io/manhattan-free-roam/>
+
+手机上也能玩：左半屏虚拟摇杆、右半屏拖动转向、右下角按钮（升降 / 飞走 / 上下车 / 昼夜 / 灯光秀 / 搜索 / 隐藏界面）。
+
 - **成片（60 秒，2K，带配乐和旁白）**：[下载原片（约 630 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/film-2k/film-2k.mp4)
 - **制作过程，写给新手**：[docs/making-of.md](docs/making-of.md)
 
