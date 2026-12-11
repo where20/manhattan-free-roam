@@ -14,3 +14,6 @@ export/
 
 # recordings, rendered frames and films
 renders/
+
+# the snapshot uploaded as the deploy source archive
+.deploy-source/
