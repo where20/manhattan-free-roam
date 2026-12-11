@@ -22,6 +22,8 @@ export class Player {
     this.onGround = false;
     this.speed = 0;
     this.keys = new Set();
+    // the touch joystick writes here; it is added to whatever the keyboard is doing
+    this.touch = { f: 0, r: 0, u: 0, boost: false };
     this.active = false; // set once the player has clicked to start
     // On foot the camera normally sits behind the player's own figure (C switches to first person).
     this.thirdPerson = true;
@@ -176,11 +178,17 @@ export class Player {
 
   _axes() {
     const a = this.active;
+    const t = this.touch;
+    // the keyboard and the joystick add up, so either one can be used on its own
+    const f = (this.key('KeyW') || this.key('ArrowUp') ? 1 : 0) - (this.key('KeyS') || this.key('ArrowDown') ? 1 : 0) + t.f;
+    const r = (this.key('KeyD') || this.key('ArrowRight') ? 1 : 0) - (this.key('KeyA') || this.key('ArrowLeft') ? 1 : 0) + t.r;
+    const u = (this.key('Space') || this.key('KeyE') ? 1 : 0) - (this.key('KeyQ') || this.key('KeyC') ? 1 : 0) + t.u;
+    const clamp = (v) => Math.max(-1, Math.min(1, v));
     return {
-      f: a ? (this.key('KeyW') || this.key('ArrowUp') ? 1 : 0) - (this.key('KeyS') || this.key('ArrowDown') ? 1 : 0) : 0,
-      r: a ? (this.key('KeyD') || this.key('ArrowRight') ? 1 : 0) - (this.key('KeyA') || this.key('ArrowLeft') ? 1 : 0) : 0,
-      u: a ? (this.key('Space') || this.key('KeyE') ? 1 : 0) - (this.key('KeyQ') || this.key('KeyC') ? 1 : 0) : 0,
-      boost: a && (this.key('ShiftLeft') || this.key('ShiftRight')),
+      f: a ? clamp(f) : 0,
+      r: a ? clamp(r) : 0,
+      u: a ? clamp(u) : 0,
+      boost: a && (this.key('ShiftLeft') || this.key('ShiftRight') || t.boost),
     };
   }
 

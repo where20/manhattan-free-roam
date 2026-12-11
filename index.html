@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>城市漫游</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -51,6 +51,21 @@
       <div id="prompt"></div>
 
       <div id="attribution">© OpenStreetMap contributors</div>
+    </div>
+
+    <!-- the touch layer: a joystick on the left, a look-drag on the right, and the buttons -->
+    <div id="touch" hidden>
+      <div id="stick"><span id="knob"></span></div>
+      <div id="pad">
+        <button type="button" data-touch="up">升</button>
+        <button type="button" data-touch="down">降</button>
+        <button type="button" data-touch="mode">飞/走</button>
+        <button type="button" data-touch="car">车</button>
+        <button type="button" data-touch="night">夜</button>
+        <button type="button" data-touch="light">灯</button>
+        <button type="button" data-touch="search">搜</button>
+        <button type="button" data-touch="hud">隐</button>
+      </div>
     </div>
 
     <div id="search">

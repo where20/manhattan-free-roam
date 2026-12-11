@@ -17,6 +17,7 @@ import { GameAudio } from './audio.js';
 import { People } from './people.js';
 import { Pedestrians } from './pedestrians.js';
 import { loadLandmarkModels, placeLandmarks } from './landmarks.js';
+import { TOUCH, setupTouch } from './touch.js';
 import { BASE } from './base.js';
 import { addBridgeStructures } from './bridges.js';
 import { Director } from './director.js';
@@ -31,7 +32,7 @@ const overlayTitle = $('overlay-title');
 const overlayText = $('overlay-text');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // edges are smoothed in post.js, where the scene is drawn
-const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const pixelRatio = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 bakeClouds(renderer);
@@ -189,6 +190,8 @@ function start() {
   player.active = true;
   audio.unlock();
   overlay.classList.add('hidden');
+  // A phone has no mouse to capture, and the touch layer does the looking instead.
+  if (TOUCH) return;
   // Some embedded browsers refuse pointer lock; dragging with the mouse button held still works there.
   try {
     canvas.requestPointerLock?.()?.catch?.(() => $('mouse-hint').textContent = '按住拖动转向');
@@ -198,10 +201,10 @@ function start() {
 }
 overlay.addEventListener('click', start);
 canvas.addEventListener('click', () => {
-  if (player && !locked()) start();
+  if (player && !locked() && !TOUCH) start();
 });
 document.addEventListener('pointerlockchange', () => {
-  if (!player) return;
+  if (!player || TOUCH) return;
   if (!locked() && player.active) {
     // Esc releases the mouse; keep the world visible but say how to get back in
     overlayTitle.textContent = '已暂停';
@@ -213,14 +216,33 @@ document.addEventListener('pointerlockchange', () => {
 });
 let dragging = false;
 canvas.addEventListener('mousedown', () => {
+  if (TOUCH) return; // a touch also fires mousedown
   dragging = true;
   if (locked()) fireLight(); // with the mouse captured, a click fires too
 });
 window.addEventListener('mouseup', () => (dragging = false));
 window.addEventListener('mousemove', (e) => {
+  if (TOUCH) return;
   if (!player) return;
   if (locked() || (dragging && player.active)) player.look(e.movementX, e.movementY);
 });
+// One key press, shared by the keyboard and the touch buttons.
+function press(code) {
+  if (!player || !player.active) return;
+  if (code === 'KeyF') return nav.openSearch();
+  if (code === 'KeyG') return fireLight();
+  if (code === 'KeyM') return audio.setMuted(!audio.muted);
+  if (code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
+  if (code === 'KeyV') player.toggleMode();
+  if (code === 'KeyE') {
+    const was = player.mode;
+    if (was === 'walk') enterCar();
+    else if (was === 'drive' && player.speed < 3) player.exit();
+    if (player.mode !== was) audio.door();
+  }
+  if (code === 'KeyT') nightTarget = nightTarget ? 0 : 1;
+  if (code === 'KeyH') document.body.classList.toggle('no-hud');
+}
 window.addEventListener('keydown', (e) => {
   if (!player || e.metaKey || e.ctrlKey || e.altKey) return;
   if (recorder.busy) {
@@ -233,20 +255,7 @@ window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   player.keys.add(e.code);
-  if (!player.active) return;
-  if (e.code === 'KeyF') return nav.openSearch();
-  if (e.code === 'KeyG') fireLight();
-  if (e.code === 'KeyM') audio.setMuted(!audio.muted);
-  if (e.code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
-  if (e.code === 'KeyV') player.toggleMode();
-  if (e.code === 'KeyE') {
-    const was = player.mode;
-    if (was === 'walk') enterCar();
-    else if (was === 'drive' && player.speed < 3) player.exit();
-    if (player.mode !== was) audio.door();
-  }
-  if (e.code === 'KeyT') nightTarget = nightTarget ? 0 : 1;
-  if (e.code === 'KeyH') document.body.classList.toggle('no-hud');
+  press(e.code);
 });
 window.addEventListener('keyup', (e) => player?.keys.delete(e.code));
 window.addEventListener('blur', () => player?.keys.clear());
@@ -551,7 +560,7 @@ async function boot() {
   shadow = new SunShadow(renderer, scene);
   people = new People(scene);
   const characters = await people.loadModels();
-  peds = new Pedestrians(city.roads, { count: 220, radius: 170, kinds: people.kinds });
+  peds = new Pedestrians(city.roads, { count: TOUCH ? 90 : 220, radius: TOUCH ? 120 : 170, kinds: people.kinds });
   lightShow = new LightShow(scene, colliders);
   lightShow.onBurst = (x, z) => audio.burst(Math.hypot(x - camera.position.x, z - camera.position.z));
   nav = new Nav(city, graph, scene);
@@ -589,10 +598,29 @@ async function boot() {
   player = p;
   resize();
 
+  // on a phone the joystick, the look-drag and the buttons take over from the keyboard
+  if (TOUCH) {
+    setupTouch({
+      canvas,
+      root: $('touch'),
+      player: p,
+      actions: {
+        up: { hold: 'Space' },      // the flight up key (a jump on foot)
+        down: { hold: 'KeyQ' },     // the flight down key
+        mode: { tap: () => press('KeyV') },
+        car: { tap: () => press('KeyE') },
+        night: { tap: () => press('KeyT') },
+        light: { tap: () => press('KeyG') },
+        search: { tap: () => press('KeyF') },
+        hud: { tap: () => press('KeyH') },
+      },
+    });
+  }
+
   const s = world.stats;
   $('counts').textContent = `${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`;
   overlayTitle.textContent = city.meta.name;
-  overlayText.textContent = '点击画面开始';
+  overlayText.textContent = TOUCH ? '轻触画面开始' : '点击画面开始';
   overlay.classList.add('ready');
 
   // handy for debugging from the console
