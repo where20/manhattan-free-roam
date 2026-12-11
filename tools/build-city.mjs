@@ -5,6 +5,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { AREA } from './area.mjs';
 import { plantTrees } from './plant-trees.mjs';
+import { LANDMARKS as LANDMARK_SETS, SCREENS as SCREEN_SETS } from './landmarks.mjs';
 
 const { south, west, north, east } = AREA.bbox;
 const lat0 = (south + north) / 2;
@@ -286,55 +287,8 @@ for (const p of parts) {
 // Famous buildings that the game can show as a detailed model instead of an extruded footprint.
 // For each we work out where it stands (the tightest rectangle around its OSM outline) and which
 // OSM buildings it replaces; the game hides those only when it actually has the model.
-const LANDMARKS = [
-  { id: "chrysler", name: /^Chrysler Building$/i, h: 319 },
-  { id: "grandcentral", osm: 265947358, h: 40 },
-  // mapped as a building part plus a separate piece for the chapel behind it
-  { id: "stpatricks", osm: 266010379, also: [266010403], h: 101 },
-  { id: "library", name: /^Stephen A\. Schwarzman Building$/i, h: 31 },
-  { id: "flatiron", name: /^Flatiron Building$/i, h: 87 },
-  { id: "vessel", name: /^Vessel$/i, h: 46 },
-  { id: "intrepid", name: /^USS Intrepid$/i, h: 47 },
-  // the towers of the skyline (heights include spires and masts, as the models do)
-  { id: "empirestate", osm: 34633854, h: 443 },
-  { id: "onevanderbilt", osm: 265875648, h: 427 },
-  { id: "rockefeller30", osm: 487519790, h: 260, fit: "tower" },
-  { id: "bankofamerica", osm: 86121621, h: 366, fit: "tower" },
-  { id: "metlife", osm: 137564642, h: 246 },
-  { id: "citigroup", osm: 164105516, h: 279, fit: "tower" },
-  { id: "nytimes", osm: 1860567, h: 319, fit: "tower" },
-  { id: "hudsonyards30", osm: 264656626, h: 395, fit: "tower" },
-  { id: "park432", osm: 261499924, h: 426, fit: "tower" },
-  { id: "centralparktower", osm: 261509934, h: 472, fit: "tower" },
-  { id: "one57", osm: 260283692, h: 306, fit: "tower" },
-  { id: "steinway111", near: [549, -932], reach: 30, h: 435 },
-  { id: "moma53", osm: 261504062, h: 320 },
-  { id: "jpmorgan270", osm: 1240347246, h: 423 },
-  { id: "hearst", osm: 265151748, h: 182 },
-  { id: "helmsley", osm: 73850655, h: 172 },
-  { id: "metlifetower", near: [-283, 1684], reach: 24, h: 213 },
-  { id: "nylife", osm: 109280421, h: 187 },
-  { id: "deutschebank", osm: 167923911, h: 229 },
-  { id: "trump", osm: 265345374, h: 202 },
-  { id: "chanin", osm: 265947366, h: 207 },
-  { id: "gebuilding", osm: 137885993, h: 195 },
-  { id: "waldorf", osm: 85393997, h: 191 },
-  { id: "lipstick", near: [1276, -154], reach: 34, h: 138 },
-  { id: "madison550", osm: 21151099, h: 197 },
-  { id: "worldwide", osm: 265338408, h: 237 },
-  { id: "cityspire", osm: 265150598, h: 248, fit: "tower" },
-  { id: "via57", osm: 4463147, h: 142 },
-  { id: "hudsonyards15", osm: 457386018, h: 279 },
-  { id: "spiral", osm: 1021580375, h: 317 },
-  { id: "shed", osm: 681503639, h: 40 },
-  { id: "onetimessquare", osm: 266170825, h: 111 },
-  { id: "msg", osm: 138141251, h: 46 },
-  { id: "unsecretariat", osm: 137989966, h: 155 },
-  { id: "plaza", osm: 9771573, h: 76 },
-  { id: "carnegie", osm: 265148502, h: 60 },
-  { id: "metopera", osm: 265354534, h: 38 },
-  { id: "grace", osm: 266170792, h: 192 },
-];
+// The famous buildings of this city (tools/landmarks.mjs picks the list by AREA.profile).
+const LANDMARKS = LANDMARK_SETS[AREA.profile || 'manhattan'] || [];
 // Smallest rectangle around a ring: try the direction of every edge and keep the tightest box.
 function tightBox(ring) {
   let best = null;
@@ -634,7 +588,13 @@ for (const p of parts) emit(p, true);
 // Times Square: the buildings that face the "bowtie" where Broadway crosses 7th Avenue, from 42nd to
 // 47th Street, carry the giant screens (ts: 1; the building shader draws them).
 {
-  const ax = -235, az = 70, bx = -35, bz = -395, reach = 78;
+  const screen = SCREEN_SETS[AREA.profile || 'manhattan'];
+  if (!screen) {
+    console.log('no big screens in this city');
+  } else {
+  const ax = X(screen.from[1]), az = Z(screen.from[0]);
+  const bx = X(screen.to[1]), bz = Z(screen.to[0]);
+  const { reach } = screen;
   let count = 0;
   for (const b of buildings) {
     if (b.lm != null) continue;
@@ -650,7 +610,8 @@ for (const p of parts) emit(p, true);
     b.ts = 1;
     count++;
   }
-  console.log(`Times Square: ${count} building pieces carry screens`);
+  console.log(`big screens: ${count} building pieces carry them`);
+  }
 }
 
 // ---------- roads ----------
@@ -891,6 +852,7 @@ for (let i = 0; i < planted.length; i += 3) trees.push(r1(planted[i]), r1(plante
 const city = {
   meta: {
     name: AREA.name,
+    profile: AREA.profile || 'manhattan',
     lat0, lon0, mx: MX, mz: MZ,
     bounds: { x0: r1(BOUNDS.x0), x1: r1(BOUNDS.x1), z0: r1(BOUNDS.z0), z1: r1(BOUNDS.z1) },
     spawn: { x: r1(X(AREA.spawn.lon)), z: r1(Z(AREA.spawn.lat)), y: AREA.spawn.alt, yaw: AREA.spawn.yaw || 0 },

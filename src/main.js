@@ -477,7 +477,8 @@ async function boot() {
   $('area').textContent = city.meta.name;
 
   overlayText.textContent = '安放地标…';
-  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels());
+  const wanted = (city.landmarks || []).map((l) => l.id);
+  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels('/models/landmarks/', wanted));
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square

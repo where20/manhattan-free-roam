@@ -4,17 +4,23 @@ import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { buildingsMesh } from './city.js';
 import { buildingMaterial, flatMaterial, waterMaterial } from './shaders.js';
-import { bridges, districts, industry, parks, peaks, skylines } from './surroundings-data.js';
+import { PROFILES, DEFAULT_PROFILE, bankAt as bankAtProfile } from './surroundings-data.js';
 
-const ANGLE = 29 * Math.PI / 180;
-const C = Math.cos(ANGLE), S = Math.sin(ANGLE);
+// The far field belongs to a city: its street frame, its rivers, its districts. The profile
+// is picked from the map data (city.meta.profile) when the scene is built.
+let PROFILE = PROFILES[DEFAULT_PROFILE];
+let ANGLE = PROFILE.angle * Math.PI / 180;
+let C = Math.cos(ANGLE), S = Math.sin(ANGLE);
+function useProfile(name) {
+  PROFILE = PROFILES[name] || PROFILES[DEFAULT_PROFILE];
+  ANGLE = PROFILE.angle * Math.PI / 180;
+  C = Math.cos(ANGLE);
+  S = Math.sin(ANGLE);
+}
 const REACH = 14800;
 const CELL = 10;
 const SEAM = 78;
 const OUTER_GROUND = [150, 149, 145];
-const PARK = { west: -451, east: 389, south: 1216, north: 5270 };
-const AVENUES = [-1600, -1286, -1010, -739, -465, -193, 81, 392, 548,
-  701, 859, 1012, 1228, 1458, 1675, 1905, 2120];
 
 const PALETTES = {
   brick: [0x987164, 0x946b61, 0xa47a68, 0x886660, 0x996f5b, 0xb58d76, 0xa18980, 0x796b67],
@@ -43,55 +49,6 @@ function randomSource(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-// The first cross-section of each extension is inside the original water.
-// The next section matches the cut in the OSM export.
-const RIVER_BANKS = [
-  [ // Hudson, from the map's northern water cap toward the Palisades
-    [[-821, -4225], [163, -3748]], [[-801.7, -4258.2], [188.1, -3784.7]],
-    [[-280, -5210], [811, -4770]], [[550, -6820], [1820, -6275]],
-    [[1860, -9510], [3210, -8950]], [[3910, -13500], [5220, -12900]],
-    [[5500, -16100], [6850, -15500]],
-  ],
-  [ // Lower Hudson
-    [[-4120, 4520], [-2805, 4520]], [[-4128.1, 4545.6], [-2808.6, 4545.6]],
-    [[-4300, 5060], [-2640, 5060]], [[-4490, 5600], [-2630, 5600]],
-    [[-4700, 6150], [-2760, 6150]],
-  ],
-  [ // East River and the Sound
-    [[3505, -1853], [4165, -1615]], [[3530.2, -1896], [4190, -1650]],
-    [[3940, -2380], [4600, -2150]], [[4800, -2870], [5410, -2260]],
-    [[6220, -3340], [6530, -2570]], [[8670, -3930], [9040, -2910]],
-    [[12100, -4760], [12580, -3470]], [[15800, -6330], [16400, -4710]],
-  ],
-  [ // Harlem River from Hell Gate to Spuyten Duyvil
-    [[3870, -2090], [4085, -2180]], [[3990, -3000], [4200, -3060]],
-    [[4160, -3910], [4510, -4080]], [[4490, -4870], [4830, -4900]],
-    [[4370, -5735], [4590, -5800]], [[4230, -6330], [4440, -6370]],
-    [[4080, -7010], [4305, -7060]], [[3970, -7880], [4250, -8010]],
-    [[4240, -8700], [4510, -8760]], [[4630, -9490], [4880, -9560]],
-    [[5140, -10250], [5370, -10310]], [[5660, -11100], [5900, -11120]],
-    [[5880, -11930], [6150, -11950]], [[6000, -12920], [6260, -12980]],
-    [[5730, -13350], [5850, -13540]], [[5170, -13370], [5210, -13630]],
-  ],
-  [ // East River around the Battery
-    [[785, 4520], [1369, 4520]], [[777.5, 4545.6], [1361.6, 4545.6]],
-    [[390, 5050], [1030, 5010]], [[-290, 5410], [455, 5230]],
-    [[-945, 5480], [-420, 5640]], [[-1590, 5690], [-1040, 5890]],
-    [[-2110, 5960], [-1480, 6100]], [[-2760, 6150], [-1475, 6150]],
-  ],
-  [ // Upper Bay
-    [[-4700, 6150], [-1475, 6150]], [[-5410, 6580], [-1440, 6580]],
-    [[-5830, 7440], [-1860, 7440]], [[-6370, 8550], [-2410, 8550]],
-    [[-6780, 9260], [-2820, 9260]], [[-7670, 10800], [-2770, 10800]],
-    [[-8740, 13200], [-3420, 13200]], [[-9580, 16400], [-4660, 16400]],
-  ],
-  [ // Newtown Creek
-    [[4915, 3520], [4915, 4260]], [[4945.4, 3502.5], [4945.4, 4279.8]],
-    [[5170, 3650], [5160, 4220]], [[5440, 3970], [5420, 4110]],
-    [[5850, 4210], [5810, 4270]],
-  ],
-];
 
 function riverRing(sections) {
   return [...sections.flatMap(([a]) => a), ...sections.slice().reverse().flatMap(([, b]) => b)];
@@ -304,7 +261,7 @@ function centralPark(city, mask, water, green, canopy, rand) {
   // The park polygon extends 300 m past the tree cutoff. The Lake and
   // Conservatory Water are retained from OSM; the reservoir is farther north.
   const cut = b.z0 - 300;
-  const outline = rect(PARK.west, PARK.south, PARK.east, PARK.north);
+  const outline = rect(PROFILE.park.west, PROFILE.park.south, PROFILE.park.east, PROFILE.park.north);
   polygon(green, halfPlane(outline, 1, cut + 2, -1), [108, 143, 84]);
   const reservoir = [
     [-242, 3385], [-140, 3344], [-16, 3379], [75, 3415], [190, 3430],
@@ -338,7 +295,7 @@ function centralPark(city, mask, water, green, canopy, rand) {
     // Clip at the park sides too so the woodland stops at its perimeter road.
     const uv = [];
     for (let i = 0; i < parkEdge.length; i += 2) uv.push(...street(parkEdge[i], parkEdge[i + 1]));
-    const clipped = halfPlane(halfPlane(halfPlane(uv, 0, PARK.west, 1), 0, PARK.east, -1), 1, PARK.north, -1);
+    const clipped = halfPlane(halfPlane(halfPlane(uv, 0, PROFILE.park.west, 1), 0, PROFILE.park.east, -1), 1, PROFILE.park.north, -1);
     const ground = [];
     for (let i = 0; i < clipped.length; i += 2) ground.push(...world(clipped[i], clipped[i + 1]));
     polygon(green, ground, [91, 126, 75]);
@@ -360,15 +317,15 @@ function centralPark(city, mask, water, green, canopy, rand) {
   path(green, [...track, track[0]], 2.9, [172, 159, 126]);
 
   let count = 0;
-  for (let v = 2370; v < PARK.north - 11; v += 15) {
-    for (let u = PARK.west + 10; u < PARK.east - 9; u += 14) {
+  for (let v = 2370; v < PROFILE.park.north - 11; v += 15) {
+    for (let u = PROFILE.park.west + 10; u < PROFILE.park.east - 9; u += 14) {
       const a = u + rand() * 14, d = v + rand() * 15;
-      if (a > PARK.east - 5 || d > PARK.north - 5 || world(a, d)[1] >= b.z0 - 2) continue;
+      if (a > PROFILE.park.east - 5 || d > PROFILE.park.north - 5 || world(a, d)[1] >= b.z0 - 2) continue;
       if (!mask.clearPatch(a, d, 4)) continue;
       const inside = (patch, scale) => patch.some(([x, y, ru, rv]) => ((a - x) / ru) ** 2 + ((d - y) / rv) ** 2 < scale);
       const forest = inside(woods, 0.95 + rand() * 0.22);
       const lawn = inside(lawns, 1.05);
-      const perimeter = a < PARK.west + 34 || a > PARK.east - 33;
+      const perimeter = a < PROFILE.park.west + 34 || a > PROFILE.park.east - 33;
       const grove = Math.sin(a / 36 + Math.cos(d / 72)) + Math.sin(d / 65 - a / 63);
       if (rand() > (lawn ? 0.018 : forest ? 0.89 : perimeter ? 0.78 : smooth(-0.8, 1.8, grove) * 0.52)) continue;
       tree(canopy, a, d, mix(8, 19, rand()), mix(5.5, 10.6, rand()), rand, world(a, d)[1] > cut - 180);
@@ -408,23 +365,10 @@ const gaussian = (x, z, a, b, rx, rz) => Math.exp(-0.5 * (((x - a) / rx) ** 2 + 
 const project = ({ lat0, lon0, mx, mz }, lat, lon) => [(lon - lon0) * mx, (lat0 - lat) * mz];
 const pick = (rand, list) => list[Math.floor(rand() * list.length)];
 
-const JERSEY_BANK = [
-  [-16600, 5670], [-13500, 3910], [-9510, 1860], [-6820, 550], [-4258, -810],
-  [-2045, -2200], [0, -3000], [1800, -3570], [4545, -4128], [5600, -4490],
-  [6150, -4700], [7190, -5610], [11000, -7750], [16200, -9550],
-];
-
-function bankAt(z) {
-  for (let i = 1; i < JERSEY_BANK.length; i++) {
-    const [b, y] = JERSEY_BANK[i];
-    if (z >= b) continue;
-    const [a, x] = JERSEY_BANK[i - 1];
-    return mix(x, y, Math.max(0, (z - a) / (b - a)));
-  }
-  return JERSEY_BANK.at(-1)[1];
-}
-
+// where the water is: the far bank of the river this city has (only Manhattan has one)
+const bankAt = (z) => bankAtProfile(PROFILE, z);
 function jerseyHeight(x, z) {
+  if (!PROFILE.jersey) return 0;
   const inland = bankAt(z) - x;
   return smooth(320, 950, inland) * (21 + 51 * gaussian(x, z, -3300, -4000, 1580, 5150)
     + 16 * (0.5 + 0.5 * Math.sin(x / 850 + z / 1780)));
@@ -442,26 +386,6 @@ function addHills(land, bounds) {
   }
 }
 
-// Boundaries between grids follow the rivers, or a corridor where two local
-// street patterns meet. Broadway and the park axes stay in Manhattan's frame.
-function districtAt(x, z, u, v) {
-  if (x < bankAt(z) + 465) {
-    if (x < bankAt(z) - 1150 + 220 * Math.sin(z / 1120) || z < -1450) return 'palisades';
-    return z < 3100 ? 'hoboken' : 'jerseyCity';
-  }
-  const channel = z < 900 ? 2380 - 0.62 * z : 2150 - 0.27 * (z - 900);
-  if (z < -3650 && x > 4350 + Math.max(0, -z - 8000) * 0.34 && x < 5450 - (z + 3650) * 1.55) return 'bronx';
-  if (x > channel || (z > 5270 && x > -500 - 0.33 * (z - 5270))) {
-    if (z < -520) return x < 5300 + 0.46 * z ? 'astoria' : 'queens';
-    if (z < 2010 + 0.24 * (x - 2800)) return 'queens';
-    if (z < 4670 + 0.12 * (x - 2200) && x < 7200) return 'greenpoint';
-    return z < 8940 + 410 * Math.sin(x / 1410) ? 'brooklyn' : 'southBrooklyn';
-  }
-  if (v < -4970 + 320 * Math.sin(u / 330)) return 'financial';
-  if (v < -2580 + 0.22 * (u + 180) + 90 * Math.sin(u / 310)) return 'village';
-  return v > 0 ? 'uptown' : 'downtown';
-}
-
 function frame(bearing) {
   const c = Math.cos(bearing * Math.PI / 180), s = Math.sin(bearing * Math.PI / 180);
   return {
@@ -473,7 +397,7 @@ function frame(bearing) {
 function addParks(city, mask, green, canopy, rand) {
   const b = city.meta.bounds;
   let count = 0;
-  for (const [lat, lon, rx, rz, bearing, cover] of parks) {
+  for (const [lat, lon, rx, rz, bearing, cover] of PROFILE.parks) {
     const [x, z] = project(city.meta, lat, lon);
     const { place } = frame(bearing);
     const [u, v] = street(x, z);
@@ -500,14 +424,10 @@ function addParks(city, mask, green, canopy, rand) {
   return count;
 }
 
-const BROADWAY = [
-  [-420, 2470], [-564, 2780], [-720, 3180], [-797, 3590], [-860, 4050], [-914, 4650],
-  [-922, 5180], [-893, 5660], [-800, 6100], [-680, 6650], [-540, 7290], [-366, 8110],
-];
-
 function addBroadway(mask, arterial, b) {
-  for (let i = 1; i < BROADWAY.length; i++) {
-    const [a, d] = BROADWAY[i - 1], [u, v] = BROADWAY[i];
+  const broadway = PROFILE.broadway;
+  for (let i = 1; i < broadway.length; i++) {
+    const [a, d] = broadway[i - 1], [u, v] = broadway[i];
     const from = world(a, d), to = world(u, v), width = 10;
     mask.fill([...world(a - width, d), ...world(u - width, v), ...world(u + width, v), ...world(a + width, d)]);
     streetRibbon(arterial, from, to, width, 0.86, 0.27, b);
@@ -524,30 +444,12 @@ function axis(start, end, step, rand, variable) {
   return values;
 }
 
-const CROSS_STREETS = [
-  -2699, -2624, -2545, -2464, -2377, -2289, -2209, -2134, -2060, -1986, -1912,
-  -1836, -1760, -1674, -1591, -1513, -1433, -1357, -1279, -1199, -1122, -1043,
-  -965, -887, -803, -719, -640, -563, -486, -406, -328, -250, -166, -80, -2,
-  78, 157, 236, 315, 395, 474, 553, 633, 711, 791, 871, 949, 1034, 1121, 1198,
-  1277, 1357, 1436, 1515, 1594, 1673, 1754, 1834, 1913, 1992, 2071, 2152,
-  2238, 2324, 2404, 2485, 2565, 2646, 2725, 2812, 2898,
-];
-
-const GRID_EXTENTS = {
-  village: [-3600, 2650, 1250, 6300], financial: [-4650, 2250, 3400, 16900],
-  hoboken: [-5000, -1500, -1560, 3150], jerseyCity: [-10100, -2700, 3000, 16900],
-  palisades: [-17700, 6500, -17000, 16900], queens: [2100, 17700, -15000, 8600],
-  astoria: [2300, 5700, -4900, -470], greenpoint: [1420, 7260, 1750, 5330],
-  brooklyn: [-2550, 17700, 4100, 9410], southBrooklyn: [-2800, 17700, 8380, 16900],
-  bronx: [1880, 17700, -17000, -2350],
-};
-
 function blockGrid(name, profile, b, rand) {
   const { local, place } = frame(profile.bearing);
-  const manhattan = name === 'uptown' || name === 'downtown';
-  const as = manhattan ? AVENUES : axis(-19000, 19000, profile.block[0], rand, 0.26);
-  const ds = manhattan ? [...CROSS_STREETS] : axis(-19000, 19000, profile.block[1], rand, 0.24);
-  if (name === 'uptown') {
+  const manhattan = PROFILE.fixedGrid.includes(name);
+  const as = manhattan ? PROFILE.avenues : axis(-19000, 19000, profile.block[0], rand, 0.26);
+  const ds = manhattan ? [...PROFILE.crossStreets] : axis(-19000, 19000, profile.block[1], rand, 0.24);
+  if (PROFILE.extraStreets.includes(name)) {
     for (let d = 2984; d < 15400; d += d > 5200 ? mix(69, 104, rand()) : mix(78, 87, rand())) ds.push(d);
   }
   const bend = (a, d) => {
@@ -556,7 +458,7 @@ function blockGrid(name, profile, b, rand) {
       d + strength * (Math.sin(a / 374 - d / 670) + 0.58 * Math.sin(a / 785 + d / 1480)));
   };
   const blocks = [];
-  const extents = GRID_EXTENTS[name];
+  const extents = PROFILE.gridExtents[name];
   const corners = extents && [local(extents[0], extents[2]), local(extents[0], extents[3]),
     local(extents[1], extents[2]), local(extents[1], extents[3])];
   const aMin = corners ? Math.min(...corners.map(point => point[0])) : -Infinity;
@@ -582,7 +484,7 @@ function blockGrid(name, profile, b, rand) {
         const lod = detailArea || distance < 2950 ? 1 : distance < 7550 ? 2 : 3;
         if (stride !== lod) continue;
         const [u, v] = manhattan ? [a, d] : street(x, z);
-        if (districtAt(x, z, u, v) !== name) continue;
+        if (PROFILE.districtAt(x, z, u, v) !== name) continue;
         blocks.push({ name, profile, place, bend, a0, a1, d0, d1, x, z, u, v, distance, stride });
       }
     }
@@ -594,7 +496,7 @@ function blockGrid(name, profile, b, rand) {
 // rectangle in the mask leaves clearance from piers, roads and partial blocks.
 function fittingLot(mask, x, z, hu, hv, bearing, clearance = 0) {
   const [u, v] = street(x, z);
-  const theta = (bearing - 29) * Math.PI / 180;
+  const theta = (bearing - PROFILE.angle) * Math.PI / 180;
   const c = Math.abs(Math.cos(theta)), s = Math.abs(Math.sin(theta));
   const w = hu * c + hv * s, l = hu * s + hv * c;
   for (const scale of [1, 0.76, 0.56, 0.42]) {
@@ -628,7 +530,7 @@ function colourFor(rand, h, shed, core, stoneBias) {
 function districtHeight(block, core, industrial, rand) {
   const { x, z, u, v, profile, name, distance } = block;
   const texture = smooth(-1.3, 1.4, Math.sin(x / 440 + z / 940) + Math.sin(z / 380 - x / 1250));
-  const avenue = name === 'uptown' && v > 1950 && (u < PARK.west || u > PARK.east);
+  const avenue = name === 'uptown' && v > 1950 && (u < PROFILE.park.west || u > PROFILE.park.east);
   const tallAvenue = avenue && (u < -725 || u < -460 && v < 4050 || u > 535);
   const local = mix(profile.low, profile.high, texture) + core * 0.17;
   const base = mix(local, mix(6, 14, texture), industrial * 0.89);
@@ -748,9 +650,9 @@ function atAny(x, z, sources) {
 
 function reservePeaks(city, mask, records) {
   let count = 0;
-  for (const [lat, lon, w, l, h, style, spire = 0] of peaks) {
+  for (const [lat, lon, w, l, h, style, spire = 0] of PROFILE.peaks) {
     const [x, z] = project(city.meta, lat, lon), [u, v] = street(x, z);
-    const name = districtAt(x, z, u, v), bearing = districts[name].bearing;
+    const name = PROFILE.districtAt(x, z, u, v), bearing = PROFILE.districts[name].bearing;
     const scale = fittingLot(mask, x, z, w, l, bearing);
     if (!scale) continue;
     const { place, local } = frame(bearing), [a, d] = local(x, z);
@@ -778,9 +680,9 @@ function reservePeaks(city, mask, records) {
 
 function addFabric(city, mask, fringe, roads, parcels, green, rand, detailRand, triangleLimit) {
   const b = city.meta.bounds;
-  const cores = skylines.map(([, lat, lon, ...shape]) => [...project(city.meta, lat, lon), ...shape]);
-  const sheds = industry.map(([lat, lon, ...shape]) => [...project(city.meta, lat, lon), ...shape]);
-  const blocks = Object.entries(districts).flatMap(([name, profile]) => blockGrid(name, profile, b, rand));
+  const cores = PROFILE.skylines.map(([, lat, lon, ...shape]) => [...project(city.meta, lat, lon), ...shape]);
+  const sheds = PROFILE.industry.map(([lat, lon, ...shape]) => [...project(city.meta, lat, lon), ...shape]);
+  const blocks = Object.entries(PROFILE.districts).flatMap(([name, profile]) => blockGrid(name, profile, b, rand));
   blocks.sort((a, b) => a.distance - b.distance);
   const groups = new Map();
   let buildings = 0, triangles = 0;
@@ -798,7 +700,7 @@ function addFabric(city, mask, fringe, roads, parcels, green, rand, detailRand, 
       && !mask.free(tu + radius, tv, tu + radius + 3, tv + 3, 0)) continue;
     const core = atAny(x, z, cores);
     const industrial = Math.min(1, atAny(x, z, sheds)) * (1 - 0.68 * smooth(35, 135, core));
-    const wideRoad = name === 'uptown' || name === 'downtown' || core > 65;
+    const wideRoad = PROFILE.coreDistricts.includes(name) || core > 65;
     const roadW = wideRoad ? 11.5 : 7.5;
     const roadD = wideRoad ? 7.7 : 6.4;
     const width = a1 - a0 - roadW * 2 - 4, depth = d1 - d0 - roadD * 2 - 4;
@@ -829,7 +731,7 @@ function addFabric(city, mask, fringe, roads, parcels, green, rand, detailRand, 
         const a = mu + (longBlock ? fa : fd), d = mv + (longBlock ? fd : fa);
         const [px, pz] = bend(a, d);
         const [pu, pv] = street(px, pz);
-        if (districtAt(px, pz, pu, pv) !== name) continue;
+        if (PROFILE.districtAt(px, pz, pu, pv) !== name) continue;
         const w = Math.min(83, span * (townhouses ? mix(0.44, 0.49, rand()) : mix(0.31, 0.47, rand())));
         const l = Math.min(67, lotD * (depot ? mix(0.33, 0.48, rand()) : mix(0.31, 0.48, rand())));
         const [hu, hv] = longBlock ? [w, l] : [l, w];
@@ -864,11 +766,7 @@ function addFabric(city, mask, fringe, roads, parcels, green, rand, detailRand, 
     }
 
     if (filled) {
-      const group = name === 'palisades' ? (z < -3500 ? 'North Jersey' : 'New Jersey inland')
-        : name === 'hoboken' || name === 'jerseyCity' ? 'Hudson waterfront'
-          : name === 'astoria' || name === 'queens' ? 'Queens'
-            : name === 'greenpoint' || name === 'brooklyn' || name === 'southBrooklyn' ? 'Brooklyn'
-              : name === 'bronx' ? 'The Bronx' : v >= 0 ? 'Upper Manhattan' : 'Lower Manhattan';
+      const group = PROFILE.groupOf(name, z, v);
       if (!groups.has(group)) groups.set(group, []);
       const records = groups.get(group);
       for (const record of localRecords) records.push(record);
@@ -894,7 +792,7 @@ function stitchMapEdge(b, map, fringe, records, canopy, rand) {
         const x = mix(ax, bx, f) + depth * nx, z = mix(az, bz, f) + depth * nz;
         const [u, v] = street(x, z);
         if (!map.free(u - 4, v - 4, u + 4, v + 4, 0) || !fringe.clearPatch(u, v, 5)) continue;
-        const profile = districts[districtAt(x, z, u, v)];
+        const profile = PROFILE.districts[PROFILE.districtAt(x, z, u, v)];
         const fit = frame(profile.bearing), [a, e] = fit.local(x, z);
         const w = mix(6.2, 13, rand()), l = mix(8, 15, rand());
         if (fittingLot(map, x, z, w, l, profile.bearing) === 1
@@ -916,7 +814,7 @@ function stitchMapEdge(b, map, fringe, records, canopy, rand) {
 }
 
 function addBridges(meta, out) {
-  for (const [from, to, tower, deck, top, width, colour] of bridges) {
+  for (const [from, to, tower, deck, top, width, colour] of PROFILE.bridges) {
     const [ax, az] = project(meta, ...from), [bx, bz] = project(meta, ...to);
     const length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length;
     const place = ([d, y, a]) => [ax + d * dx - a * dz, y, az + d * dz + a * dx];
@@ -971,6 +869,7 @@ function addBridges(meta, out) {
 }
 
 export function addSurroundings(scene, city, { seed = 7 } = {}) {
+  useProfile(city.meta?.profile);
   const start = performance.now();
   const stats = { buildings: 0, triangles: 0, drawCalls: 0, trees: 0, generationMs: 0 };
   const rand = randomSource(seed), detailRand = randomSource(seed ^ 0x42f716b9);
@@ -978,12 +877,8 @@ export function addSurroundings(scene, city, { seed = 7 } = {}) {
   const parcels = batch(), hills = batch(), background = batch(), spans = batch();
   const mask = new FootprintMask(city.meta.bounds);
   for (const a of city.areas) if (a.k === 'water') mask.fill(a.p, a.o);
-  const islands = [
-    [-3230, 7310, -2975, 6920, -2730, 6970, -2510, 7270, -2535, 7590, -2775, 7710, -3130, 7570],
-    [-5220, 7350, -5050, 7330, -4955, 7440, -5095, 7550, -5210, 7510],
-    [-4880, 6245, -4730, 6205, -4600, 6320, -4705, 6380, -4875, 6340],
-  ];
-  for (const [i, sections] of RIVER_BANKS.entries()) {
+  const islands = PROFILE.islands;
+  for (const [i, sections] of PROFILE.rivers.entries()) {
     const ring = riverRing(sections);
     const holes = i === 5 ? islands : [];
     mask.fill(ring, holes);
@@ -993,18 +888,18 @@ export function addSurroundings(scene, city, { seed = 7 } = {}) {
     mask.fill(island);
     polygon(green, island, [103, 129, 81]);
   }
-  stats.trees = centralPark(city, mask, water, green, canopy, rand);
+  stats.trees = PROFILE.centralPark ? centralPark(city, mask, water, green, canopy, rand) : 0;
   protectMap(city, mask);
   stats.trees += addParks(city, mask, green, canopy, rand);
-  addBroadway(mask, roads, city.meta.bounds);
+  if (PROFILE.broadway.length) addBroadway(mask, roads, city.meta.bounds);
   const landmarks = [];
   const peakCount = reservePeaks(city, mask, landmarks);
   mask.index();
   const b = city.meta.bounds;
   outsidePolygon(background, [-21000, -21000, 21000, -21000, 21000, 21000, -21000, 21000],
     OUTER_GROUND, b);
-  addHills(hills, b);
-  addBridges(city.meta, spans);
+  if (PROFILE.hills) addHills(hills, b);
+  if (PROFILE.bridges.length) addBridges(city.meta, spans);
   const landTriangles = (canopy.index.length + water.index.length + hills.index.length + green.index.length) / 3;
   const fringe = new FootprintMask(b, 0);
   const { groups, buildings } = addFabric(city, mask, fringe, roads, parcels, green, rand, detailRand, 518000 - landTriangles);

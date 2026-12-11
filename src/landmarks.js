@@ -55,7 +55,9 @@ const FAR_MAX_HEIGHT_PX = 240;
 const FAR_HYSTERESIS = 0.1;
 
 // Returns Map id -> { geo, map, farGeo? } from public/models/landmarks/manifest.json.
-export async function loadLandmarkModels(base = '/models/landmarks/') {
+// Only the ids the city actually has are loaded: another city's models would be
+// megabytes of files nobody looks at.
+export async function loadLandmarkModels(base = '/models/landmarks/', wanted = null) {
   const models = new Map();
   let manifest;
   try {
@@ -67,6 +69,7 @@ export async function loadLandmarkModels(base = '/models/landmarks/') {
   }
   const loader = new GLTFLoader();
   for (const [id, cfg] of Object.entries(manifest)) {
+    if (wanted && !wanted.includes(id)) continue;
     try {
       const { geo, map } = bake((await loader.loadAsync(base + cfg.file)).scene);
       if (!map) throw new Error('model has no colour texture');
