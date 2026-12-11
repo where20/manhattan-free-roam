@@ -269,7 +269,7 @@ function updateHud(fps) {
   const tip = player.mode === 'walk' && player.active && carInReach() ? '按 E 上车' : player.mode === 'drive' && player.speed < 3 ? '按 E 下车' : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
-  hud.pos.textContent = `${lat.toFixed(5)}°N  ${Math.abs(lon).toFixed(5)}°W`;
+  hud.pos.textContent = `${Math.abs(lat).toFixed(5)}°${lat >= 0 ? 'N' : 'S'}  ${Math.abs(lon).toFixed(5)}°${lon >= 0 ? 'E' : 'W'}`;
   hud.alt.textContent = `${player.mode === 'drive' ? 0 : Math.max(0, player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)} m`;
   hud.speed.textContent = `${(player.speed * 3.6).toFixed(0)} km/h`;
   const place = nearestPlace(player.pos.x, player.pos.z);
@@ -470,11 +470,38 @@ function tick(dt, pose, fine = false) {
 
 // ---------------------------------------------------------------- boot
 async function boot() {
+  // Which city to open: the one in the address bar, or the one that was built last.
+  let index = { cities: [], default: 'guangzhou' };
+  try {
+    const res = await fetch('/cities/index.json');
+    if (res.ok) index = await res.json();
+  } catch {}
+  const asked = new URLSearchParams(location.search).get('city');
+  const picked = index.cities.find((c) => c.id === asked)
+    || index.cities.find((c) => c.id === index.default)
+    || index.cities[0];
+  if (!picked) throw new Error('public/cities/index.json 里没有城市（先运行 npm run data 生成数据）');
+  overlayTitle.textContent = `正在加载${picked.label || picked.name}…`;
   overlayText.textContent = '下载城市数据…';
-  const res = await fetch('/city.json');
-  if (!res.ok) throw new Error(`city.json: HTTP ${res.status}（先运行 npm run data 生成数据）`);
+  const res = await fetch(`/cities/${picked.file}`);
+  if (!res.ok) throw new Error(`${picked.file}: HTTP ${res.status}（先运行 npm run data 生成数据）`);
   city = await res.json();
+  const label = city.meta.label || picked.label || city.meta.name;
+  document.title = `${label}漫游`;
+  $('brand-name').textContent = `${label}漫游`;
   $('area').textContent = city.meta.name;
+  $('search-input').placeholder = `搜索地点：${city.meta.hint || label}…`;
+  // the switch in the corner of the panel
+  const cities = $('cities');
+  cities.replaceChildren();
+  for (const c of index.cities) {
+    const b = document.createElement('button');
+    b.textContent = c.label || c.name;
+    b.title = c.name;
+    if (c.id === (city.meta.profile || picked.id)) b.className = 'on';
+    b.onclick = () => { location.search = `?city=${c.id}`; };
+    cities.appendChild(b);
+  }
 
   overlayText.textContent = '安放地标…';
   const wanted = (city.landmarks || []).map((l) => l.id);
@@ -488,13 +515,16 @@ async function boot() {
       if (at.getY(i) < 6) lit.push(at.getX(i), at.getZ(i), 7, 1.1, 0.86, 0.56); // a path lamp: lower, and its pool smaller
       else lit.push(at.getX(i), at.getZ(i), 13, ...(cool ? [1.25, 1.3, 1.28] : [1.55, 1.18, 0.76]));
     }
-    // (the same stretch of Broadway and Seventh Avenue that tools/build-city.mjs gives screens to)
-    const a = [-235, 70], b = [-35, -395], steps = 34;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps, side = (rnd(i, 2) - 0.5) * 56, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const x = a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / len) * side, z = a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / len) * side;
-      const hue = rnd(i, 3) * 6, c = [0, 4, 2].map((k) => 0.45 + 0.55 * Math.min(Math.max(Math.abs(((hue + k) % 6) - 3) - 1, 0), 1));
-      lit.push(x, z, 20, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3);
+    // the stretch of street that carries the big screens (the same one tools/build-city.mjs marks)
+    const scr = city.meta.screens;
+    if (scr) {
+      const [ax, az] = [scr.ax, scr.az], [bx, bz] = [scr.bx, scr.bz], steps = 34;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, side = (rnd(i, 2) - 0.5) * 56, len = Math.hypot(bx - ax, bz - az);
+        const x = ax + (bx - ax) * t - ((bz - az) / len) * side, z = az + (bz - az) * t + ((bx - ax) / len) * side;
+        const hue = rnd(i, 3) * 6, c = [0, 4, 2].map((k) => 0.45 + 0.55 * Math.min(Math.max(Math.abs(((hue + k) % 6) - 3) - 1, 0), 1));
+        lit.push(x, z, 20, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3);
+      }
     }
     bakeStreetLight(renderer, city.meta.bounds, lit);
   }

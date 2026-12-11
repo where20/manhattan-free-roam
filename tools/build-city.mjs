@@ -587,6 +587,7 @@ for (const p of parts) emit(p, true);
 
 // Times Square: the buildings that face the "bowtie" where Broadway crosses 7th Avenue, from 42nd to
 // 47th Street, carry the giant screens (ts: 1; the building shader draws them).
+let screens = null;
 {
   const screen = SCREEN_SETS[AREA.profile || 'manhattan'];
   if (!screen) {
@@ -595,6 +596,7 @@ for (const p of parts) emit(p, true);
   const ax = X(screen.from[1]), az = Z(screen.from[0]);
   const bx = X(screen.to[1]), bz = Z(screen.to[0]);
   const { reach } = screen;
+  screens = { ax, az, bx, bz, reach };
   let count = 0;
   for (const b of buildings) {
     if (b.lm != null) continue;
@@ -861,9 +863,21 @@ const city = {
   buildings, roads, areas, trees, places,
   landmarks: landmarks.map((l) => l.out),
 };
-await mkdir('public', { recursive: true });
+await mkdir('public/cities', { recursive: true });
+// The game can hold several cities: each one gets its own file, and index.json lists them.
+city.meta.screens = screens;
+city.meta.hint = AREA.hint || '';
+city.meta.label = AREA.label || AREA.name;
 const json = JSON.stringify(city);
-await writeFile('public/city.json', json);
+await writeFile(`public/cities/${city.meta.profile}.json`, json);
+await writeFile('public/city.json', json); // the city that was built last
+const indexPath = 'public/cities/index.json';
+let index = { cities: [] };
+try { index = JSON.parse(await readFile(indexPath, 'utf8')); } catch {}
+const entry = { id: city.meta.profile, name: city.meta.name, label: city.meta.label, file: `${city.meta.profile}.json` };
+index.cities = index.cities.filter((c) => c.id !== entry.id).concat(entry);
+index.default = city.meta.profile;
+await writeFile(indexPath, JSON.stringify(index, null, 2));
 const count = (arr, f) => arr.reduce((m, e) => ((m[f(e)] = (m[f(e)] || 0) + 1), m), {});
 console.log(`buildings: ${buildings.length} (${outlines.length} outlines, ${parts.length} parts, ${skippedOutlines} outlines replaced by parts)`);
 console.log(`roads: ${roads.length}`, count(roads, (r) => ['vehicle', 'foot', 'crossing'][r.k]), `elevated: ${roads.filter((r) => r.y).length}`);
@@ -873,4 +887,4 @@ console.log(`places: ${places.length}`);
 console.log("landmarks:", landmarks.map((l) => `${l.id} ${l.out.L}x${l.out.W}x${l.out.h} m, ${buildings.filter((b) => b.lm === landmarks.indexOf(l)).length} OSM pieces`).join("; "));
 console.log(`tallest: ${Math.max(...buildings.map((b) => b.h))} m`);
 console.log(`styles: ${[0, 1, 2, 3, 4, 5].map((k) => buildings.filter((b) => b.st === k).length).join(', ')}; ${shaped} tall outlines given setbacks, podiums or crowns`);
-console.log(`public/city.json: ${(json.length / 1e6).toFixed(2)} MB`);
+console.log(`public/cities/${city.meta.profile}.json: ${(json.length / 1e6).toFixed(2)} MB`);

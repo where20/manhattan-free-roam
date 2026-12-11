@@ -88,6 +88,10 @@ npm run dev
 
 然后用 Chrome 打开 <http://localhost:5183>，点一下画面就可以开始。
 
+左上角有一个**城市切换**：广州 / 曼哈顿。点一下就换城（地址栏会带上 `?city=manhattan`，
+直接改地址栏也可以）。两个城市的数据都在 `public/cities/` 里，`public/cities/index.json`
+是这个列表：`npm run data` 每建好一座城市就往里加一条，界面上的按钮就是照它生成的。
+
 | 按键 | 作用 |
 | --- | --- |
 | `W` `A` `S` `D`、鼠标 | 移动、转向 |
@@ -130,7 +134,8 @@ npm run models
 npm run data
 ```
 
-这条命令从 OpenStreetMap 下载方框里的楼、路、公园和水面，再生成 `public/city.json`。
+这条命令从 OpenStreetMap 下载方框里的楼、路、公园和水面，再生成
+`public/cities/<profile>.json`，并把它登记进 `public/cities/index.json`。
 
 跟城市绑死的东西放在两个地方，换城市时一起改：
 
@@ -209,7 +214,8 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 | 位置 | 内容 |
 | --- | --- |
 | `src/` | 浏览器里的城市：建楼、道路、车流、行人、树、日夜、灯光秀、镜头面板 |
-| `public/city.json` | 生成好的城市数据 |
+| `public/cities/` | 各座城市的生成数据和 `index.json` 列表（界面上的切换按钮读它） |
+| `public/city.json` | 最后生成的那座城市（给导出和烘焙工具用） |
 | `tools/*.mjs` | 下载和生成城市数据、处理模型、录制、导出、合成 |
 | `tools/blender_*.py` | 在 Blender 里重建城市的材质和灯光，并渲染 |
 | `tools/render/` | 在显卡机器上排队渲染的脚本 |

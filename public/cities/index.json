@@ -1,0 +1,17 @@
+{
+  "cities": [
+    {
+      "id": "manhattan",
+      "name": "Midtown Manhattan",
+      "file": "manhattan.json",
+      "label": "曼哈顿"
+    },
+    {
+      "id": "guangzhou",
+      "name": "广州珠江新城",
+      "label": "广州",
+      "file": "guangzhou.json"
+    }
+  ],
+  "default": "guangzhou"
+}

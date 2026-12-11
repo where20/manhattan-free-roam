@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>曼哈顿漫游</title>
+    <title>城市漫游</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -11,9 +11,10 @@
 
     <div id="hud">
       <div id="brand" class="panel">
-        <b>曼哈顿漫游</b>
+        <b id="brand-name">城市漫游</b>
         <span><span id="area">—</span> · 真实 OSM 楼块与路网</span>
         <span id="counts"></span>
+        <span id="cities"></span>
       </div>
 
       <div id="status" class="panel">
@@ -53,14 +54,14 @@
     </div>
 
     <div id="search">
-      <input id="search-input" type="text" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" autocomplete="off" spellcheck="false" />
+      <input id="search-input" type="text" placeholder="搜索地点…" autocomplete="off" spellcheck="false" />
       <ul id="search-results"></ul>
       <p><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 设为目的地　<kbd>Esc</kbd> 取消</p>
     </div>
 
     <div id="overlay">
       <div class="card">
-        <h1 id="overlay-title">正在加载纽约…</h1>
+        <h1 id="overlay-title">正在加载…</h1>
         <p id="overlay-text">准备中…</p>
       </div>
     </div>

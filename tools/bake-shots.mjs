@@ -217,6 +217,18 @@ function* shotJSON(meta, cameras, views, traffic, peds, carIndex, seed) {
   yield '\n]}\n';
 }
 
+// The city file to bake for: an id from public/cities/index.json, a path, or the city that
+// was built last (public/city.json).
+async function cityPath(asked) {
+  const root = new URL('../', import.meta.url);
+  if (!asked) return new URL('public/city.json', root);
+  if (asked.endsWith('.json')) return new URL(asked, root);
+  const index = await readJSON(new URL('public/cities/index.json', root)).catch(() => null);
+  const entry = index?.cities?.find((c) => c.id === asked);
+  if (!entry) throw new Error(`--city ${asked}: no such city in public/cities/index.json`);
+  return new URL(`public/cities/${entry.file}`, root);
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -224,10 +236,12 @@ async function main() {
       out: { type: 'string', default: 'export/shots' },
       fps: { type: 'string', default: '60' },
       seed: { type: 'string', default: '1' },
+      // which city to bake for: an id from public/cities/index.json, or a path to a city file
+      city: { type: 'string', default: '' },
     },
   });
   if (positionals.length !== 1) {
-    throw new Error('Usage: node tools/bake-shots.mjs <shots.json> [--out export/shots] [--fps 60] [--seed 1]');
+    throw new Error('Usage: node tools/bake-shots.mjs <shots.json> [--out export/shots] [--fps 60] [--seed 1] [--city guangzhou]');
   }
   const fps = Number(values.fps), seed = Number(values.seed);
   if (!Number.isFinite(fps) || fps <= 0 || !Number.isSafeInteger(Math.ceil(WARMUP_SECONDS * fps))) {
@@ -237,7 +251,7 @@ async function main() {
 
   const [data, city, carManifest, peopleManifest] = await Promise.all([
     readJSON(positionals[0]),
-    readJSON(new URL('../public/city.json', import.meta.url)),
+    readJSON(await cityPath(values.city)),
     readJSON(new URL('../public/models/cars/manifest.json', import.meta.url)),
     readJSON(new URL('../public/models/people/manifest.json', import.meta.url)),
   ]);

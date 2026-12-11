@@ -26,6 +26,21 @@ html, body {
 #brand b { font-size: 17px; letter-spacing: 0.04em; }
 #brand span { opacity: 0.78; font-size: 12px; }
 
+/* the city switch: one button per city in public/cities/index.json */
+#cities { display: flex; gap: 6px; margin-top: 6px; }
+#cities button {
+  font: inherit;
+  font-size: 12px;
+  color: #e9e6de;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+#cities button:hover { background: rgba(255, 255, 255, 0.16); }
+#cities button.on { background: rgba(255, 215, 106, 0.18); border-color: rgba(255, 215, 106, 0.55); color: #ffd76a; }
+
 #status { top: 14px; right: 14px; min-width: 220px; font-variant-numeric: tabular-nums; }
 #status div { display: flex; justify-content: space-between; gap: 18px; }
 #status i { font-style: normal; opacity: 0.6; }

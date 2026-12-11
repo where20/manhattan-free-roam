@@ -34,7 +34,20 @@ import { parkCars, CAR_TYPES } from '../src/cars.js';
 import { addSurroundings } from '../src/surroundings.js';
 
 const OUT = 'export';
-const city = JSON.parse(await readFile('public/city.json', 'utf8'));
+// Which city to export: an id from public/cities/index.json, a path, or the one built last.
+const asked = process.argv[2] || '';
+let cityPath = 'public/city.json';
+if (asked) {
+  if (asked.endsWith('.json')) cityPath = asked;
+  else {
+    const index = JSON.parse(await readFile('public/cities/index.json', 'utf8').catch(() => '{}'));
+    const entry = (index.cities || []).find((c) => c.id === asked);
+    if (!entry) throw new Error(`${asked}: no such city in public/cities/index.json`);
+    cityPath = `public/cities/${entry.file}`;
+  }
+}
+console.log(`exporting ${cityPath}`);
+const city = JSON.parse(await readFile(cityPath, 'utf8'));
 const readManifest = async (kind) => {
   try {
     return JSON.parse(await readFile(`public/models/${kind}/manifest.json`, 'utf8'));
