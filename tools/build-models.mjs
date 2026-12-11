@@ -7,7 +7,7 @@
 // manifest.json telling the game which models exist. Anything without a model keeps its built-in
 // stand-in shape.
 
-import { readdir, writeFile, stat } from 'node:fs/promises';
+import { readdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, flatten, join, weld, simplify, prune, textureCompress, compactPrimitive } from '@gltf-transform/functions';
@@ -34,6 +34,9 @@ const KINDS = {
       vessel: 8000, flatiron: 5000, intrepid: 6000, library: 6000, plaza: 8500,
       carnegie: 6000, helmsley: 6500, lipstick: 8500, nylife: 8500, via57: 6500,
       citigroup: 5500, onevanderbilt: 5500,
+      cantontower: 2200, westtower: 3000, easttower: 3000, ifc: 2000, gaode: 2000,
+      yuexiufinance: 1500, fuliyingkai: 2000, gtland: 1800, litong: 2000,
+      tianyingwest: 1200, tianyingeast: 1200, tianhedatai: 1200, opera: 1200,
     },
     names: {
       chrysler: 70000, grandcentral: 60000, stpatricks: 70000, library: 60000, flatiron: 50000, vessel: 70000, intrepid: 60000,
@@ -45,9 +48,14 @@ const KINDS = {
       madison550: 36000, worldwide: 36000, cityspire: 36000, via57: 30000, hudsonyards15: 30000, spiral: 40000,
       shed: 36000, onetimessquare: 30000, msg: 30000, unsecretariat: 24000, plaza: 50000, carnegie: 45000,
       metopera: 36000, grace: 30000,
+      // Guangzhou: drawn in code by tools/make-guangzhou-models.mjs, so they are simple
+      cantontower: 30000, westtower: 20000, easttower: 20000, ifc: 16000, gaode: 16000,
+      yuexiufinance: 12000, fuliyingkai: 16000, gtland: 14000, litong: 16000,
+      tianyingwest: 10000, tianyingeast: 10000, tianhedatai: 10000, opera: 10000,
     },
     // texture size where it differs from the kind's: the towers are many, and seen from further off
-    textures: { empirestate: 2048, onevanderbilt: 2048, rockefeller30: 2048, helmsley: 2048, metlifetower: 2048, plaza: 2048 },
+    textures: { empirestate: 2048, onevanderbilt: 2048, rockefeller30: 2048, helmsley: 2048, metlifetower: 2048, plaza: 2048,
+      cantontower: 2048, westtower: 2048, easttower: 2048 },
     texture2: 1024,
     // generated textures can be more vivid than the building: [saturation, brightness] to bring them into line
     tone: { chanin: [0.5, 0.95], jpmorgan270: [0.45, 0.85], gebuilding: [0.72, 0.95], one57: [0.7, 0.95], onevanderbilt: [0.7, 1.0], moma53: [0.75, 1.0] },
@@ -141,7 +149,11 @@ async function buildFarLandmark(nearPath, farPath, target) {
         }
       }
       if (uv) protectLandmarkSeams(position, uv, locks);
-      const wanted = Math.max(3, Math.round(target * indices.length / (3 * before)) * 3);
+      // The simplifier can only cut: a target above the model's own size is capped.
+      const wanted = Math.max(3, Math.min(
+        Math.round(target * indices.length / (3 * before)) * 3,
+        Math.floor(indices.length * 0.9 / 3) * 3,
+      ));
       // Refit positions and UVs after collapses to keep features such as window rows straight.
       // A fragmented atlas can stop simplification before the target.
       const [count] = MeshoptSimplifier.simplifyWithUpdate(
@@ -271,7 +283,13 @@ for (const [kind, cfg] of Object.entries(KINDS)) {
         `${(rawSize / 1e6).toFixed(1)} MB → ${(size / 1e3).toFixed(0)} kB`
     );
   }
-  if (files.length) await writeFile(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
+  if (files.length) {
+    // The models of a city that is not built here are still on disk: keep them in the manifest.
+    const path = `${out}/manifest.json`;
+    let existing = {};
+    try { existing = JSON.parse(await readFile(path, 'utf8')); } catch {}
+    await writeFile(path, JSON.stringify({ ...existing, ...manifest }, null, 2));
+  }
   console.log(`${kind} manifest: ${Object.keys(manifest).join(', ') || '(none)'}`);
 }
 
@@ -333,6 +351,12 @@ for (const [kind, cfg] of Object.entries(KINDS)) {
   }
   const manifest = {};
   for (const name of [...ORDER, ...Object.keys(found).filter((n) => !ORDER.includes(n))]) if (found[name]?.base) manifest[name] = found[name];
-  if (files.length) await writeFile(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
+  if (files.length) {
+    // The models of a city that is not built here are still on disk: keep them in the manifest.
+    const path = `${out}/manifest.json`;
+    let existing = {};
+    try { existing = JSON.parse(await readFile(path, 'utf8')); } catch {}
+    await writeFile(path, JSON.stringify({ ...existing, ...manifest }, null, 2));
+  }
   console.log(`people manifest: ${Object.entries(manifest).map(([n, e]) => `${n} (${Object.keys(e.clips).join('/')})`).join(', ') || '(none)'}`);
 }

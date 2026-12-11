@@ -42,6 +42,11 @@ const CROWN_LIGHT = {
   spiral: [0.75, 1.1, 1.3],
   one57: [0.8, 0.95, 1.35],
   rockefeller30: [1.35, 1.25, 1.1],
+  // Guangzhou: the Canton Tower burns red, the CTF tower keeps a cold light of its own
+  cantontower: [1.55, 0.62, 0.42],
+  easttower: [0.82, 0.95, 1.5],
+  westtower: [1.25, 1.3, 1.35],
+  tianhedatai: [1.3, 1.1, 0.85],
 };
 // Buildings whose texture shows plain dark window openings: those can be lit at night. (On the ornate
 // ones the dark parts are carving and shadow, and lighting them looks like glowing cracks.)
@@ -49,6 +54,9 @@ const PLAIN_WINDOWS = new Set([
   'empirestate', 'rockefeller30', 'metlife', 'bankofamerica', 'onevanderbilt', 'nytimes', 'hudsonyards30', 'park432',
   'centralparktower', 'one57', 'citigroup', 'jpmorgan270', 'steinway111', 'hearst', 'deutschebank', 'moma53', 'madison550',
   'worldwide', 'trump', 'cityspire', 'spiral', 'via57', 'lipstick', 'waldorf', 'metlifetower',
+  // Guangzhou
+  'westtower', 'easttower', 'ifc', 'gaode', 'yuexiufinance', 'fuliyingkai', 'gtland', 'litong',
+  'tianyingwest', 'tianyingeast', 'tianhedatai',
 ]);
 
 const FAR_MAX_HEIGHT_PX = 240;

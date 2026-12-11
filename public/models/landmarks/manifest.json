@@ -178,5 +178,57 @@
   "worldwide": {
     "file": "worldwide.glb",
     "far": "worldwide.far.glb"
+  },
+  "cantontower": {
+    "file": "cantontower.glb",
+    "far": "cantontower.far.glb"
+  },
+  "easttower": {
+    "file": "easttower.glb",
+    "far": "easttower.far.glb"
+  },
+  "fuliyingkai": {
+    "file": "fuliyingkai.glb",
+    "far": "fuliyingkai.far.glb"
+  },
+  "gaode": {
+    "file": "gaode.glb",
+    "far": "gaode.far.glb"
+  },
+  "gtland": {
+    "file": "gtland.glb",
+    "far": "gtland.far.glb"
+  },
+  "ifc": {
+    "file": "ifc.glb",
+    "far": "ifc.far.glb"
+  },
+  "litong": {
+    "file": "litong.glb",
+    "far": "litong.far.glb"
+  },
+  "opera": {
+    "file": "opera.glb",
+    "far": "opera.far.glb"
+  },
+  "tianhedatai": {
+    "file": "tianhedatai.glb",
+    "far": "tianhedatai.far.glb"
+  },
+  "tianyingeast": {
+    "file": "tianyingeast.glb",
+    "far": "tianyingeast.far.glb"
+  },
+  "tianyingwest": {
+    "file": "tianyingwest.glb",
+    "far": "tianyingwest.far.glb"
+  },
+  "westtower": {
+    "file": "westtower.glb",
+    "far": "westtower.far.glb"
+  },
+  "yuexiufinance": {
+    "file": "yuexiufinance.glb",
+    "far": "yuexiufinance.far.glb"
   }
 }
