@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BASE } from './base.js';
 import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
 
 // Model space: the car faces -z, sits on y = 0, and is centred on x and z.
@@ -247,7 +248,7 @@ export class Cars {
 
   // Load whichever real models exist (public/models/cars/manifest.json, written by tools/build-models.mjs).
   // They replace the close-up shape only; distant cars stay as the cheap stand-in. Returns the types loaded.
-  async loadModels(base = '/models/cars/') {
+  async loadModels(base = BASE + 'models/cars/') {
     let manifest;
     try {
       const res = await fetch(base + 'manifest.json');

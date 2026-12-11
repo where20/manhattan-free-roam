@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatMaterial } from './shaders.js';
 import { TREE_SPECIES, treeGeometry, IMPOSTOR_HEIGHT, IMPOSTOR_RADIUS } from './tree-geometry.js';
 import { treeMaterial, CORE_RANGE, DETAIL_RANGE, FAR_RANGE, lodScale } from './tree-material.js';
+import { BASE } from './base.js';
 
 const SPECIES = TREE_SPECIES;
 const CHUNK = 220, CELL = 32, REFRESH_MARGIN = 2;
@@ -91,7 +92,7 @@ export class Trees {
   }
 
   // Both atlas images are small enough to fetch together. No raw GLBs or geometry decoder at startup.
-  async loadModels(base = '/models/trees/') {
+  async loadModels(base = BASE + 'models/trees/') {
     const loader = new THREE.TextureLoader();
     const results = await Promise.allSettled(['tree-sprays.png', 'tree-impostors.png'].map((name) => loader.loadAsync(base + name)));
     if (results.some((r) => r.status !== 'fulfilled')) {

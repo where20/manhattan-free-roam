@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { landmarkMaterial } from './shaders.js';
 import { bake } from './cars.js';
+import { BASE } from './base.js';
 
 // The fit puts a model's longer side along the landmark's longer side, which leaves its front facing
 // one of two ways (or one of four for a square footprint). To settle it we need to know which way the
@@ -65,7 +66,7 @@ const FAR_HYSTERESIS = 0.1;
 // Returns Map id -> { geo, map, farGeo? } from public/models/landmarks/manifest.json.
 // Only the ids the city actually has are loaded: another city's models would be
 // megabytes of files nobody looks at.
-export async function loadLandmarkModels(base = '/models/landmarks/', wanted = null) {
+export async function loadLandmarkModels(base = BASE + 'models/landmarks/', wanted = null) {
   const models = new Map();
   let manifest;
   try {

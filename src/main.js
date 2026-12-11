@@ -17,6 +17,7 @@ import { GameAudio } from './audio.js';
 import { People } from './people.js';
 import { Pedestrians } from './pedestrians.js';
 import { loadLandmarkModels, placeLandmarks } from './landmarks.js';
+import { BASE } from './base.js';
 import { addBridgeStructures } from './bridges.js';
 import { Director } from './director.js';
 import { createDirectorUI } from './director-ui.js';
@@ -473,7 +474,7 @@ async function boot() {
   // Which city to open: the one in the address bar, or the one that was built last.
   let index = { cities: [], default: 'guangzhou' };
   try {
-    const res = await fetch('/cities/index.json');
+    const res = await fetch(BASE + 'cities/index.json');
     if (res.ok) index = await res.json();
   } catch {}
   const asked = new URLSearchParams(location.search).get('city');
@@ -483,7 +484,7 @@ async function boot() {
   if (!picked) throw new Error('public/cities/index.json 里没有城市（先运行 npm run data 生成数据）');
   overlayTitle.textContent = `正在加载${picked.label || picked.name}…`;
   overlayText.textContent = '下载城市数据…';
-  const res = await fetch(`/cities/${picked.file}`);
+  const res = await fetch(BASE + 'cities/' + picked.file);
   if (!res.ok) throw new Error(`${picked.file}: HTTP ${res.status}（先运行 npm run data 生成数据）`);
   city = await res.json();
   const label = city.meta.label || picked.label || city.meta.name;
@@ -505,7 +506,7 @@ async function boot() {
 
   overlayText.textContent = '安放地标…';
   const wanted = (city.landmarks || []).map((l) => l.id);
-  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels('/models/landmarks/', wanted));
+  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels(BASE + 'models/landmarks/', wanted));
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { figureMaterial, vatMaterial } from './shaders.js';
+import { BASE } from './base.js';
 
 const CAP = 420;
 export const PLAYER_KIND = -1;
@@ -220,7 +221,7 @@ export class People {
   // Real characters, if tools/build-models.mjs has produced any (public/models/people/manifest.json):
   //   { "<name>": { "base": "<file with the mesh>", "clips": { "walk": "<file>", "idle": "<file>", ... } } }
   // "player" becomes the player; the others become the varieties of passer-by, in manifest order.
-  async loadModels(base = "/models/people/") {
+  async loadModels(base = BASE + "models/people/") {
     let manifest;
     try {
       const res = await fetch(base + "manifest.json");

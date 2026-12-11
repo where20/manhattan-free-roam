@@ -100,4 +100,6 @@ function capture() {
   };
 }
 
-export default defineConfig({ plugins: [capture()] });
+// BASE_PATH: the path the built site is served under (a GitHub project page: /<repository>/).
+// The game reads the same value at runtime through import.meta.env.BASE_URL (src/base.js).
+export default defineConfig({ base: process.env.BASE_PATH || '/', plugins: [capture()] });
